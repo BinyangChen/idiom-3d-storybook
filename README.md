@@ -51,6 +51,26 @@ npm run dev      # http://127.0.0.1:5173
 npm run build    # 生产构建到 dist/
 ```
 
+## GitHub Pages 部署（可选）
+
+代码已内置 `.github/workflows/deploy.yml`，每次推送 `main` 分支自动构建并发布到 GitHub Pages。
+
+**一次性网页配置**（在 GitHub 仓库页面操作）：
+
+1. 打开仓库 **Settings → Pages**
+2. **Build and deployment → Source** 选择 **GitHub Actions**
+3. 回到 **Actions** 标签页，确认 "Deploy to GitHub Pages" 工作流运行成功（约 1–2 分钟）
+4. 访问 `https://BinyangChen.github.io/idiom-3d-storybook/`
+
+**base 路径说明**：GitHub Pages 项目站点在 `/<repo>/` 子路径下，工作流构建时通过 `GITHUB_PAGES=true` 让 `vite.config.ts` 使用 `base: '/idiom-3d-storybook/'`；本地开发与 WorkBuddy 部署仍在根路径 `/`，二者互不干扰。
+
+**自定义域名**（如你有域名）：
+
+1. 在 `public/` 下新建 `CNAME` 文件，内容为你想用的域名（如 `chengyu.example.com`）
+2. 在域名商处添加 CNAME 记录指向 `BinyangChen.github.io`
+3. 仓库 Settings → Pages → Custom domain 填入该域名并勾选 Enforce HTTPS
+4. 此时需把构建环境变量 `GITHUB_PAGES` 去掉（自定义域名走根路径 `/`）
+
 ## 旁白配音
 
 默认使用浏览器内置中文语音（无需配置，开箱即有声）。如需更自然的 Fish Audio 情感语音：

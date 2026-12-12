@@ -9,3 +9,5 @@ qa/
 .workbuddy/
 
 *.genie
+
+vite.config.ts.timestamp-*.mjs
