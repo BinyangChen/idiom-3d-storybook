@@ -1,0 +1,70 @@
+# 成语 3D 立体绘本
+
+面向小学 / 初中 / 高中及日常常用的成语故事儿童绘本。每则成语对应一座独立的 low-poly 浮岛 3D 场景，以「分镜 + 旁白 + 动画」像小动画一样播放，小朋友可以点击场景里的动物和道具触发互动。
+
+## 技术栈
+
+- React 18 + TypeScript + Vite
+- Three.js + @react-three/fiber + @react-three/drei
+- GSAP（相机与动画时间轴）
+- Zustand（全局状态）
+- Howler.js + Web Speech API（旁白与音效）
+- Tailwind CSS + CSS Modules
+
+所有 3D 物体均由内置几何体（Box / Cylinder / Sphere / Cone / Capsule / Torus + group）程序化拼装，**不依赖任何外部模型文件**。
+
+## 内容
+
+共 **30 则成语 × 4 分镜 = 120 幕**，覆盖：
+
+- **小学**：守株待兔、亡羊补牢、狐假虎威、画蛇添足、掩耳盗铃、井底之蛙、拔苗助长、自相矛盾、滥竽充数、叶公好龙、对牛弹琴
+- **初中**：刻舟求剑、愚公移山、一鼓作气、纸上谈兵、完璧归赵、负荆请罪、卧薪尝胆、螳臂当车、精卫填海、夸父逐日
+- **高中**：庖丁解牛、鹏程万里、望洋兴叹、锲而不舍
+- **日常高频**：雪中送炭、守口如瓶、画龙点睛、精忠报国、胸有成竹
+
+## 数据驱动架构
+
+渲染层只解释执行配置，不硬编码任何成语。新增成语 = 新增配置 + 在注册表登记一行。
+
+```
+src/data/
+  types.ts                 5 个核心 interface（IdiomStory / Shot / SceneObject / AnimStep / Theme）
+  props.ts                 low-poly 几何道具工厂（40+ 道具，如 tree/rabbit/dragon/bell/bamboo）
+  stories/<id>.ts          单则成语配置
+  stories/batch-*.ts       批量成语配置（makeStory 工厂）
+  stories/quick.ts         配置工厂 + 环境主题预设（farm/forest/water/sky/snow/court）
+  registry.ts              故事注册表
+src/scenes/
+  SceneObjectNode.tsx      通用解释器：SceneObject 递归 -> R3F mesh（flatShading）
+  TimelineRunner.tsx       AnimStep 动作执行器
+  CameraRig.tsx            GSAP 机位推轨 + 竖屏自适应
+src/audio/audio.ts         旁白（mp3 优先 / 浏览器中文 TTS 兜底）+ 程序化音效
+src/store/useStoryStore.ts Zustand 状态
+src/ui/                    封面、字幕条、控制栏、释义卡、气泡
+```
+
+## 本地运行
+
+```bash
+npm install
+npm run dev      # http://127.0.0.1:5173
+npm run build    # 生产构建到 dist/
+```
+
+## 旁白配音
+
+默认使用浏览器内置中文语音（无需配置，开箱即有声）。如需更自然的 Fish Audio 情感语音：
+
+1. 在项目根目录 `.env` 写入 `FISH_API_KEY=你的密钥`（或 `export FISH_API_KEY`）
+2. 运行 `python scripts/generate_narration.py`
+3. 脚本会为 30 则 × 4 镜共 120 段旁白生成 mp3 到 `public/audio/`，应用自动优先使用
+
+音色可通过 `--reference-id <id>` 指定（默认温柔故事音色）。
+
+## 交互说明
+
+- 点击封面卡片进入成语故事
+- 底部字幕条显示旁白，进度条可拖拽跳镜
+- 点击场景中的动物/道具会弹出气泡并朗读文字
+- 控制栏：上一幕 / 播放暂停 / 下一幕 / 重播 / 声音开关
+- 「释义」按钮展开成语释义、寓意与出处

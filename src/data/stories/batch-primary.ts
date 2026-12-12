@@ -1,0 +1,172 @@
+import type { IdiomStory, SceneObject } from '../types';
+import { bell, bird, dragon, flute, frog, hut, ox, person, qin, seedling, shield, snake, spear, well, winePot } from '../props';
+import { makeStory } from './quick';
+
+const click = (o: SceneObject, text: string, sound = 'pop'): SceneObject => ({
+  ...o, interactive: true, onClickEffect: { animation: 'wobble', sound, bubbleText: text },
+});
+
+// 小学常见成语 8 则
+export const batchPrimary: IdiomStory[] = [
+  makeStory({
+    id: 'hua-she-tian-zu', title: '画蛇添足', pinyin: 'huà shé tiān zú', cover: '🐍🦶',
+    grade: '小学 · 常见成语', source: '出自《战国策·齐策》',
+    meaning: '画完蛇又给蛇添上脚。比喻多此一举，反而把事情弄糟。',
+    moral: '做事要恰到好处，画蛇添足反而坏了事。',
+    env: 'court',
+    scenes: [
+      { narration: '古时候，楚国有户人家祭祀祖先，赏给门客一壶酒。酒只有一壶，人却很多，大家商量：谁先画完蛇，谁就喝这壶酒。',
+        objects: [click(winePot('pot', [0, 0, 1]), '一壶酒，只够一个人喝！'), person('p1', [-2.6, 0, 1.6], { cloth: '#5a86b8' }), person('p2', [2.4, 0, 1.6], { cloth: '#a86f9c' })] },
+      { narration: '有个人很快画好了一条蛇，伸手拿酒壶。他看别人还没画完，就得意地说：「我还能给蛇添上几只脚呢！」',
+        objects: [click(snake('snake', [0, 0, 0.4]), '蛇本来没有脚，添脚就不对啦！'), person('p1', [-2, 0, 1.8], { cloth: '#5a86b8' }), winePot('pot', [2.2, 0, 1])],
+        timeline: [{ target: 'snake', action: 'shake', duration: 0.5, delay: 2 }] },
+      { narration: '他左手拿着酒壶，右手画蛇脚。脚还没画完，另一个人已经画好了蛇，一把夺过酒壶说：「蛇本来就没有脚，你怎么能添脚呢？」',
+        objects: [click(snake('snake', [0, 0, 0.4]), '多画了脚，蛇就不是蛇了。'), person('p1', [-1.6, 0, 1.6], { cloth: '#5a86b8' }), person('p2', [1.8, 0, 1.2], { cloth: '#a86f9c' }), winePot('pot', [0.6, 0, 2])],
+        timeline: [{ target: 'p2', action: 'jump', duration: 0.8, delay: 2 }] },
+      { narration: '说完，那人端起酒壶把酒喝了。添蛇脚的人，最终什么也没得到。做事多此一举，反而弄巧成拙。',
+        objects: [snake('snake', [0, 0, 0.4]), person('p1', [-1.6, 0, 1.6], { cloth: '#5a86b8' }), person('p2', [1.6, 0, 1.2], { cloth: '#a86f9c' }), click(winePot('pot', [0.4, 0, 2]), '酒被别人喝掉啦！')], autoAdvance: false },
+    ],
+  }),
+
+  makeStory({
+    id: 'yan-er-dao-ling', title: '掩耳盗铃', pinyin: 'yǎn ěr dào líng', cover: '🔔🙉',
+    grade: '小学 · 常见成语', source: '出自《吕氏春秋·自知》',
+    meaning: '捂着耳朵去偷铃铛。比喻自己欺骗自己，明明掩盖不了的事偏要设法掩盖。',
+    moral: '不要自欺欺人，问题不会因为你假装看不见就消失。',
+    env: 'court',
+    scenes: [
+      { narration: '从前有个人，看见别人家门口挂着一只大铃铛，铜光闪闪，漂亮极了。他心里一动：把它偷走吧！',
+        objects: [click(bell('bell', [1.4, 0, 0]), '这是别人家的铃铛，不能拿！', 'thud'), person('thief', [-2.2, 0, 1.6], { cloth: '#8a6a4a' }), hut('hut', [3.6, 0, -1.6])] },
+      { narration: '可是铃铛一碰就会「叮当」响，一响就会被发现。他想啊想，终于想出个「好办法」：把自己的耳朵捂住不就听不见了吗？',
+        objects: [bell('bell', [1.4, 0, 0]), click(person('thief', [-1.4, 0, 1.6], { cloth: '#8a6a4a' }), '捂住自己的耳朵，别人可没捂住呀！'), hut('hut', [3.6, 0, -1.6])],
+        timeline: [{ target: 'thief', action: 'shake', duration: 0.5, delay: 2 }] },
+      { narration: '他一边捂着耳朵，一边伸手去摘铃铛。铃铛「叮当叮当」响个不停，声音传得老远。',
+        objects: [click(bell('bell', [1.4, 0, 0]), '叮当！叮当！', 'sparkle'), person('thief', [-0.6, 0, 1.4], { cloth: '#8a6a4a' }), hut('hut', [3.6, 0, -1.6])],
+        timeline: [{ target: 'bell', action: 'shake', duration: 0.5, delay: 1.5, repeat: 3 }] },
+      { narration: '主人听见铃声跑出来，一下子把他抓住了。捂住耳朵只能骗自己，骗不了别人。',
+        objects: [bell('bell', [1.4, 0, 0]), person('thief', [-0.6, 0, 1.4], { cloth: '#8a6a4a' }), person('owner', [2.4, 0, 1.8], { cloth: '#5a86b8' }), hut('hut', [3.6, 0, -1.6])], autoAdvance: false },
+    ],
+  }),
+
+  makeStory({
+    id: 'jing-di-zhi-wa', title: '井底之蛙', pinyin: 'jǐng dǐ zhī wā', cover: '🐸🕳️',
+    grade: '小学 · 常见成语', source: '出自《庄子·秋水》',
+    meaning: '井底青蛙看到的天只有井口那么大。比喻见识狭窄、目光短浅的人。',
+    moral: '世界很大，要多走出去看看，别做见识短浅的「井底之蛙」。',
+    env: 'farm',
+    scenes: [
+      { narration: '一只青蛙住在一口废井里。它每天在井底跳来跳去，抬头看见的天，只有井口那么大。',
+        objects: [click(well('well', [0, 0, 0]), '井口就这么大，天也只有这么大吗？'), click(frog('frog', [0, 0, 1.6]), '我觉得天就这么大呀！')] },
+      { narration: '青蛙对路过的小鸟夸口说：「你看我多快活！想跳就跳，想游就游，这口井全归我啦，天也只有井口这么大！」',
+        objects: [well('well', [0, 0, 0]), click(frog('frog', [0, 0, 1.6]), '天只有井口大，我说的没错！'), click(bird('bird', [-2.6, 1.6, 0.6], { scale: 0.8 }), '天大得很呢，你出来看看吧！')],
+        timeline: [{ target: 'frog', action: 'jump', duration: 0.8, delay: 1.8 }] },
+      { narration: '小鸟说：「天无边无际，大得很哪！我飞过田野、飞过大海，飞了很远都飞不到边。」青蛙听了，瞪大眼睛，半信半疑。',
+        objects: [well('well', [0, 0, 0]), frog('frog', [0, 0, 1.6]), click(bird('bird', [-1.6, 2.2, 1], { scale: 0.85 }), '外面的世界可精彩啦！')],
+        timeline: [{ target: 'bird', action: 'path', path: [[-2.5, 2, 1], [-1, 2.4, 1.2], [1, 2.6, 1]], duration: 2.6, delay: 1 }] },
+      { narration: '青蛙动摇了：原来自己看到的那一点点天，根本不是全部的天空。它决定跳出井口，去看看真正的世界。',
+        objects: [well('well', [0, 0, 0]), click(frog('frog', [0.8, 0, 1.8]), '我要跳出井口，看看大世界！'), bird('bird', [-1.4, 2.4, 1], { scale: 0.85 })], autoAdvance: false },
+    ],
+  }),
+
+  makeStory({
+    id: 'ba-miao-zhu-zhang', title: '拔苗助长', pinyin: 'bá miáo zhù zhǎng', cover: '🌱🧑‍🌾',
+    grade: '小学 · 常见成语', source: '出自《孟子·公孙丑上》',
+    meaning: '把禾苗拔高来帮助它生长。比喻违背规律、急于求成，反而坏事。',
+    moral: '做事要遵守规律、耐心等待，急于求成只会适得其反。',
+    env: 'farm',
+    scenes: [
+      { narration: '宋国有个农夫，种了一片禾苗。他天天到田里看，总觉得禾苗长得太慢，心里十分着急。',
+        objects: [click(person('farmer', [-1.8, 0, 1.6], { cloth: '#4f8fd0', hat: true }), '禾苗怎么还不长高呀？'), seedling('s1', [0.6, 0, 0.4]), seedling('s2', [1.8, 0, 1]), seedling('s3', [-0.4, 0, 1.4])] },
+      { narration: '他想了个「好主意」：把禾苗一棵棵往上拔一拔，不就长高了吗？说干就干，他从早上忙到太阳落山。',
+        objects: [click(person('farmer', [-1.8, 0, 1.6], { cloth: '#4f8fd0', hat: true }), '拔一拔，禾苗就长高啦！'), seedling('s1', [0.6, 0, 0.4], 1.4), seedling('s2', [1.8, 0, 1], 1.4), seedling('s3', [-0.4, 0, 1.4], 1.4)],
+        timeline: [{ target: 's1', action: 'scale', to: [1.5, 1.5, 1.5], duration: 0.8, delay: 1.6 }] },
+      { narration: '他累得筋疲力尽，回家对家人说：「今天可把我累坏了！我帮禾苗长高了一大截呢！」他的儿子听了，觉得奇怪。',
+        objects: [person('farmer', [-1.8, 0, 1.6], { cloth: '#4f8fd0', hat: true }), person('son', [1.8, 0, 1.6], { cloth: '#a86f9c', scale: 0.8 }), seedling('s1', [0.6, 0, 0.4], 1.4)],
+        timeline: [{ target: 'son', action: 'shake', duration: 0.5, delay: 2 }] },
+      { narration: '第二天一早，儿子跑到田里一看：禾苗全都枯死了。禾苗有自己的生长规律，揠苗助长只会把它们害死。',
+        objects: [click(person('farmer', [-1.8, 0, 1.6], { cloth: '#8a8f99', hat: true }), '哎呀，禾苗怎么都枯了？'), seedling('s1', [0.6, 0, 0.4]), seedling('s2', [1.8, 0, 1]), seedling('s3', [-0.4, 0, 1.4])], autoAdvance: false },
+    ],
+  }),
+
+  makeStory({
+    id: 'zi-xiang-mao-dun', title: '自相矛盾', pinyin: 'zì xiāng máo dùn', cover: '🛡️⚔️',
+    grade: '小学 · 常见成语', source: '出自《韩非子·难一》',
+    meaning: '自己的话前后抵触、不一致。比喻言行前后冲突，不能自圆其说。',
+    moral: '说话做事要前后一致，不能自己打自己的脸。',
+    env: 'court',
+    scenes: [
+      { narration: '楚国有个人在集市上卖矛和盾。他先举起盾牌吆喝：「我的盾最坚固，什么东西都刺不破它！」',
+        objects: [click(person('seller', [0, 0, 1.6], { cloth: '#b0703f' }), '我的盾什么都刺不破！'), shield('shield', [2, 0, 0.6]), spear('spear', [-2, 0, 0.6])] },
+      { narration: '接着，他又举起长矛喊：「我的矛最锋利，什么东西都能刺破！」围观的百姓越聚越多。',
+        objects: [person('seller', [0, 0, 1.6], { cloth: '#b0703f' }), shield('shield', [2, 0, 0.6]), click(spear('spear', [-2, 0, 0.6]), '我的矛什么都能刺破！'), person('crowd', [-3.4, 0, 2.4], { cloth: '#5a86b8', scale: 0.9 })],
+        timeline: [{ target: 'spear', action: 'shake', duration: 0.5, delay: 1.8 }] },
+      { narration: '这时，有个人站起来问：「用你的矛去刺你的盾，会怎么样呢？」卖东西的人张了张嘴，一句话也答不上来。',
+        objects: [click(spear('spear', [-1.6, 0, 0.6]), '用你的矛刺你的盾，会怎样？'), click(shield('shield', [1.6, 0, 0.6]), '矛和盾，到底哪个赢？'), person('seller', [0, 0, 1.8], { cloth: '#b0703f' }), person('asker', [3, 0, 2], { cloth: '#8a6ab0' })],
+        timeline: [{ target: 'seller', action: 'shake', duration: 0.5, delay: 2.4 }] },
+      { narration: '「刺不破的盾」和「什么都刺得破的矛」，不可能同时存在。说话前后不一致，就会闹出这样的笑话。',
+        objects: [spear('spear', [-1.6, 0, 0.6]), shield('shield', [1.6, 0, 0.6]), person('seller', [0, 0, 1.8], { cloth: '#b0703f' })], autoAdvance: false },
+    ],
+  }),
+
+  makeStory({
+    id: 'lan-yu-chong-shu', title: '滥竽充数', pinyin: 'làn yú chōng shù', cover: '🎺🎼',
+    grade: '小学 · 常见成语', source: '出自《韩非子·内储说上》',
+    meaning: '不会吹竽的人混在乐队里凑数。比喻没有真本领却混在行家里充数。',
+    moral: '真本事是靠练出来的，混在人群里迟早会露馅。',
+    env: 'court',
+    scenes: [
+      { narration: '战国时，齐宣王喜欢听吹竽，而且喜欢三百人一起合奏。宫廷里养着一支庞大的乐队。',
+        objects: [click(person('king', [0, 0, -1.4], { cloth: '#c08a3e', hat: true }), '三百人一起吹，才够气派！'), flute('f1', [-2.6, 0, 1]), flute('f2', [-0.8, 0, 1]), flute('f3', [1, 0, 1]), flute('f4', [2.8, 0, 1])] },
+      { narration: '有个南郭先生，根本不会吹竽，却混进乐队装模作样。他捧着竽，摇头晃脑，看起来吹得比谁都投入。',
+        objects: [flute('f1', [-2.6, 0, 1]), flute('f2', [-0.8, 0, 1]), click(person('nan', [1, 0, 1.2], { cloth: '#8a6a4a' }), '其实我一点都不会吹……'), flute('f3', [2.6, 0, 1])],
+        timeline: [{ target: 'nan', action: 'shake', duration: 0.5, delay: 1.8, repeat: 2 }] },
+      { narration: '几年后，齐宣王去世，他的儿子齐湣王继位。湣王也爱听吹竽，但他喜欢听一个一个单独演奏。',
+        objects: [click(person('king2', [0, 0, -1.4], { cloth: '#b05a5a', hat: true }), '一个一个来，我要单独听！'), flute('f1', [-2, 0, 1]), person('nan', [1, 0, 1.2], { cloth: '#8a6a4a' })],
+        timeline: [{ target: 'nan', action: 'jump', duration: 0.8, delay: 2 }] },
+      { narration: '南郭先生一听，吓得连夜逃走了。没有真本领，靠蒙混过关，总有一天会露馅的。',
+        objects: [flute('f1', [-2, 0, 1]), flute('f2', [-0.4, 0, 1]), flute('f3', [1.2, 0, 1]), click(person('nan', [3, 0, 2], { cloth: '#8a6a4a' }), '我还是赶紧溜吧！')], autoAdvance: false },
+    ],
+  }),
+
+  makeStory({
+    id: 'ye-gong-hao-long', title: '叶公好龙', pinyin: 'yè gōng hào lóng', cover: '🐉🏠',
+    grade: '小学 · 常见成语', source: '出自汉代刘向《新序·杂事》',
+    meaning: '叶公表面喜欢龙，真龙来了却吓得逃跑。比喻口是心非、表面爱好实际害怕。',
+    moral: '要真心喜欢，不要只做表面功夫；真喜欢就该勇敢面对。',
+    env: 'court',
+    scenes: [
+      { narration: '从前有位叶公，特别喜欢龙。他家的柱子上、墙上、被子上，到处都画着龙、刻着龙。',
+        objects: [click(hut('hut', [0, 0, -0.6]), '叶公家里到处都是龙！'), person('ye', [2.4, 0, 1.6], { cloth: '#6a6fa8', hat: true })],
+        timeline: [{ target: 'ye', action: 'jump', duration: 0.8, delay: 1.8 }] },
+      { narration: '天上的真龙听说了，心里很感动：世上竟有这么喜欢我的人！于是决定亲自下凡，去拜访叶公。',
+        objects: [hut('hut', [0, 0, -0.6]), person('ye', [2.4, 0, 1.6], { cloth: '#6a6fa8', hat: true }), click(dragon('dragon', [-3.2, 1.4, 1], 0.8), '真龙来拜访叶公啦！')],
+        timeline: [{ target: 'dragon', action: 'path', path: [[-4, 1.5, 0.6], [-2.6, 1.6, 0.8], [-1.4, 1.5, 1]], duration: 2.4, delay: 1.2 }] },
+      { narration: '真龙把头伸进窗户探望。叶公抬头一看，吓得脸色发白，转身就跑，鞋子都跑掉了一只！',
+        objects: [hut('hut', [0, 0, -0.6]), click(person('ye', [3, 0, 2], { cloth: '#6a6fa8', hat: true }), '啊！真龙来啦，快跑！'), dragon('dragon', [-1.6, 1.2, 1.4], 0.85)],
+        timeline: [{ target: 'ye', action: 'jump', duration: 0.9, delay: 1.6 }] },
+      { narration: '原来叶公喜欢的，并不是真龙，而是那些像龙却不是龙的东西。嘴上说喜欢，心里其实害怕，这不是真的喜欢。',
+        objects: [hut('hut', [0, 0, -0.6]), dragon('dragon', [-1.6, 1.2, 1.4], 0.85), person('ye', [3, 0, 2], { cloth: '#6a6fa8', hat: true })], autoAdvance: false },
+    ],
+  }),
+
+  makeStory({
+    id: 'dui-niu-tan-qin', title: '对牛弹琴', pinyin: 'duì niú tán qín', cover: '🐂🎸',
+    grade: '小学 · 常见成语', source: '出自汉代牟融《理惑论》',
+    meaning: '对着牛弹琴，牛听不懂。比喻对不懂的人讲深奥道理，白费口舌。',
+    moral: '说话要看对象，用别人听得懂的方式表达，才有效果。',
+    env: 'farm',
+    scenes: [
+      { narration: '古时候有位琴师叫公明仪，琴弹得非常好。一个春天的早晨，他来到田野，看见一头牛正在低头吃草。',
+        objects: [click(ox('ox', [1.2, 0, 0.4]), '哞——我只想吃草。'), person('musician', [-2.4, 0, 1.6], { cloth: '#6a6fa8', hat: true })],
+        timeline: [{ target: 'ox', action: 'shake', duration: 0.5, delay: 1.8 }] },
+      { narration: '他兴致来了，对着牛弹起一首高雅的曲子，琴声悠扬动听。可是牛只顾吃草，连头都不抬一下。',
+        objects: [ox('ox', [1.2, 0, 0.4]), click(person('musician', [-2.4, 0, 1.6], { cloth: '#6a6fa8', hat: true }), '这么美的曲子，牛怎么不听呢？'), qin('qin', [-1, 0, 0.8])],
+        timeline: [{ target: 'qin', action: 'shake', duration: 0.5, delay: 2, repeat: 2 }] },
+      { narration: '公明仪想了想，换了个曲调，模仿蚊子「嗡嗡」叫和小牛「哞哞」喊。这回，牛竖起耳朵，摇着尾巴听了起来。',
+        objects: [click(ox('ox', [1.2, 0, 0.4]), '咦？这声音我听得懂！'), person('musician', [-2.4, 0, 1.6], { cloth: '#6a6fa8', hat: true }), qin('qin', [-1, 0, 0.8])],
+        timeline: [{ target: 'ox', action: 'jump', duration: 0.8, delay: 2 }] },
+      { narration: '不是琴弹得不好，而是牛听不懂高雅的曲子。对人说话也是一样，要挑对方能听懂的话来说。',
+        objects: [ox('ox', [1.2, 0, 0.4]), person('musician', [-2.4, 0, 1.6], { cloth: '#6a6fa8', hat: true }), qin('qin', [-1, 0, 0.8])], autoAdvance: false },
+    ],
+  }),
+];
