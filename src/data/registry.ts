@@ -22,11 +22,14 @@ const allStories: IdiomStory[] = [
   ...batchSenior,
 ];
 
-// 为每镜注入约定的配音路径；文件由 scripts/generate_narration.py 生成到 public/audio/。
-// 未生成时 Howler 静默失败，不影响文字旁白与整本绘本运行。
+// 为每镜注入配音路径；文件由 scripts/gen_narration_edge.py 生成到 public/audio/。
+// 使用 Vite 的 BASE_URL 前缀：GitHub Pages 部署在 /idiom-3d-storybook/ 子路径下，
+// 写死 /audio/ 会导致 404（这正是之前 Pages 上没声音的根因）。
+// 未生成时 Howler 静默失败，应用自动回退浏览器 TTS 与文字字幕。
+const audioBase = `${import.meta.env.BASE_URL}audio/`;
 allStories.forEach((story) => {
   story.shots.forEach((s) => {
-    if (!s.narrationAudio) s.narrationAudio = `/audio/${story.id}-${s.id}.mp3`;
+    if (!s.narrationAudio) s.narrationAudio = `${audioBase}${story.id}-${s.id}.mp3`;
   });
 });
 

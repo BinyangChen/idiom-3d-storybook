@@ -67,23 +67,37 @@ export function Overlay({ story, shotIndex }: Props) {
     // 字幕只显示正文，不含标题
     const subText = shot.narration;
 
-    let fallbackTimer: number | undefined;
-    const onDone = () => {
-      if (fallbackTimer) window.clearTimeout(fallbackTimer);
+    // 最短展示时长：字幕逐字显示(105ms/字) + 约 2.5s 阅读缓冲。
+    // 关键：即使移动端 TTS 被浏览器拒绝、瞬间触发完成回调，也绝不会在字幕念完前翻页。
+    const minHold = subText.length * 105 + 2500;
+    const startedAt = performance.now();
+    let pendingTimer: number | undefined;
+
+    const advanceNow = () => {
       if (isPlayingRef.current && autoAdvanceRef.current) nextShotRef.current();
+    };
+    // 朗读结束后调用：若展示时长不足则补足，确保每一幕都完整呈现
+    const onDone = () => {
+      const elapsed = performance.now() - startedAt;
+      const remaining = minHold - elapsed;
+      if (remaining > 0) {
+        pendingTimer = window.setTimeout(advanceNow, remaining);
+      } else {
+        advanceNow();
+      }
     };
 
     if (audioEnabled) {
       playNarration(shot.narrationAudio, speakText, onDone);
-      // 兜底：万一 TTS 因浏览器兼容问题没有任何回调，按足够宽松的时间兜底翻页
-      fallbackTimer = window.setTimeout(onDone, Math.max(shot.camera.duration * 1000 + 3000, subText.length * 420 + 6000));
+      // 兜底：万一音频/TTS 完全没有回调，按最长估计强制翻页，避免卡死
+      pendingTimer = window.setTimeout(advanceNow, Math.max(minHold + 2000, shot.camera.duration * 1000 + 4000));
     } else {
-      // 静音时没有朗读事件，按旁白长度估算一个充足的展示时间
-      fallbackTimer = window.setTimeout(onDone, Math.max(shot.camera.duration * 1000 + 2000, subText.length * 300 + 3000));
+      // 静音时按最短展示时长翻页
+      pendingTimer = window.setTimeout(advanceNow, minHold);
     }
     return () => {
       window.clearInterval(timer);
-      if (fallbackTimer) window.clearTimeout(fallbackTimer);
+      if (pendingTimer) window.clearTimeout(pendingTimer);
       stopNarration();
     };
   }, [shot, shotEpoch, audioEnabled, shotIndex, story.title, isPlaying]);
