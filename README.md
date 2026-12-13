@@ -80,7 +80,14 @@ GITHUB_PAGES=true npm run build      # 用子路径 base 构建
 
 ## 旁白配音
 
-默认使用浏览器内置中文语音（无需配置，开箱即有声）。如需更自然的 Fish Audio 情感语音：
+默认随仓库附带 edge-tts 生成的 mp3（`public/audio/`），所有平台、所有浏览器都直接播放音频文件，不依赖浏览器语音 API。
+
+- 正文旁白：`<storyId>-s1..s4.mp3`（`python scripts/gen_narration_edge.py` 生成，共 120 段）
+- 标题配音：`<storyId>-title.mp3`（`python scripts/gen_title_edge.py` 生成，共 30 段）
+
+**播放顺序**：第一幕先念成语标题（画面同步显示成语名与拼音），标题念完停顿约 0.35 秒，再开始念正文并逐字显示字幕。标题是独立音频而不是拼接进正文，所以回看第一幕、点「重播」都会重新报一次题目。
+
+如需更自然的 Fish Audio 情感语音：
 
 1. 在项目根目录 `.env` 写入 `FISH_API_KEY=你的密钥`（或 `export FISH_API_KEY`）
 2. 运行 `python scripts/generate_narration.py`
@@ -90,7 +97,7 @@ GITHUB_PAGES=true npm run build      # 用子路径 base 构建
 
 ## 交互说明
 
-- 点击封面卡片进入成语故事
+- 点击封面卡片进入成语故事，第一幕先报成语名再讲正文
 - 底部字幕条显示旁白，进度条可拖拽跳镜
 - 点击场景中的动物/道具会弹出气泡并朗读文字
 - 控制栏：上一幕 / 播放暂停 / 下一幕 / 重播 / 声音开关

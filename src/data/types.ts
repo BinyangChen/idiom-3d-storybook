@@ -14,6 +14,8 @@ export interface IdiomStory {
   moral: string;
   source?: string;
   grade: string;
+  /** 标题配音：第一幕先念成语名，再念正文 */
+  titleAudio?: string;
   theme: Theme;
   shots: Shot[];
 }

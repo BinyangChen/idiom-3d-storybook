@@ -28,6 +28,8 @@ const allStories: IdiomStory[] = [
 // 未生成时 Howler 静默失败，应用自动回退浏览器 TTS 与文字字幕。
 const audioBase = `${import.meta.env.BASE_URL}audio/`;
 allStories.forEach((story) => {
+  // 标题单独一段配音：第一幕先念成语名，再念正文（正文 mp3 不含标题，不能只靠 TTS 前置）
+  if (!story.titleAudio) story.titleAudio = `${audioBase}${story.id}-title.mp3`;
   story.shots.forEach((s) => {
     if (!s.narrationAudio) s.narrationAudio = `${audioBase}${story.id}-${s.id}.mp3`;
   });
