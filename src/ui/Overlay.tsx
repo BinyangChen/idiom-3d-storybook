@@ -28,6 +28,9 @@ export function Overlay({ story, shotIndex }: Props) {
   const [typed, setTyped] = useState('');
   // 第一幕「念标题」阶段：画面上先展示成语名，念完再切到正文
   const [titlePhase, setTitlePhase] = useState(false);
+  // 最后一幕正文念完后的「释义」阶段
+  const [meaningPhase, setMeaningPhase] = useState(false);
+  const [meaningTyped, setMeaningTyped] = useState('');
 
   // 用 ref 保存最新状态，供朗读结束回调读取（避免 effect 因状态变化反复重建）
   const isPlayingRef = useRef(isPlaying);
@@ -37,20 +40,25 @@ export function Overlay({ story, shotIndex }: Props) {
   const nextShotRef = useRef(nextShot);
   nextShotRef.current = nextShot;
 
-  // 音频开关同步 Howler 全局静音
+  // 音频开关同步播放器（关闭时立即停止所有发声）
   useEffect(() => { setAudioEnabled(audioEnabled); }, [audioEnabled]);
 
   // 首次进入故事时借用户点击手势解锁音频，并预热中文语音列表
   useEffect(() => { unlockAudio(); }, []);
 
   // 分镜切换：第一幕先念成语标题（独立音频），念完再逐字显示正文并播正文配音。
-  // 翻页由「正文朗读真正结束」驱动，绝不打断句子。
+  // 最后一幕正文念完后，自动朗读成语释义并展示释义卡。
+  // 翻页/收尾全部由「当前段落朗读真正结束」驱动，绝不打断句子，也不会出现两段声音叠加。
   useEffect(() => {
     setTyped('');
     setTitlePhase(false);
+    setMeaningPhase(false);
+    setMeaningTyped('');
     if (!shot) return;
 
+    const isLastShot = shotIndex === story.shots.length - 1;
     let typeTimer: number | undefined;
+    let meaningTimer: number | undefined;
     const timers: number[] = [];
     let cancelled = false;
 
@@ -61,22 +69,27 @@ export function Overlay({ story, shotIndex }: Props) {
       if (typeTimer) window.clearInterval(typeTimer);
       typeTimer = undefined;
     };
+    const stopMeaningTyping = () => {
+      if (meaningTimer) window.clearInterval(meaningTimer);
+      meaningTimer = undefined;
+    };
 
-    // 正文逐字显示，节奏放慢，与慢速朗读匹配
-    const startTyping = () => {
-      stopTyping();
+    // 逐字显示：节奏放慢，与慢速朗读匹配
+    const typeText = (text: string, setter: (v: string) => void, speed: number) => {
+      setter('');
       let i = 0;
-      typeTimer = window.setInterval(() => {
+      const timer = window.setInterval(() => {
         i += 1;
-        setTyped(shot.narration.slice(0, i));
-        if (i >= shot.narration.length) stopTyping();
-      }, 105);
+        setter(text.slice(0, i));
+        if (i >= text.length) window.clearInterval(timer);
+      }, speed);
+      return timer;
     };
 
     // 暂停状态：不朗读、不翻页，直接把整段字幕展示出来方便阅读
     if (!isPlayingRef.current) {
       setTyped(shot.narration);
-      return () => { cancelled = true; stopTyping(); };
+      return () => { cancelled = true; stopTyping(); stopMeaningTyping(); };
     }
 
     const advanceNow = () => {
@@ -84,10 +97,42 @@ export function Overlay({ story, shotIndex }: Props) {
       nextShotRef.current();
     };
 
+    // 最后一幕的收尾：朗读释义 + 展示释义卡，读完停在这一页
+    const playMeaning = () => {
+      if (cancelled) return;
+      setTitlePhase(false);
+      setMeaningPhase(true);
+      const text = story.meaning;
+      stopMeaningTyping();
+      meaningTimer = typeText(text, setMeaningTyped, 95);
+
+      const minHold = text.length * 95 + 1200;
+      const startedAt = performance.now();
+      let done = false;
+      const onEnd = () => {
+        if (done || cancelled) return;
+        done = true;
+        // 释义念完后补齐字幕显示，确保整段释义都看得见
+        const rest = minHold - (performance.now() - startedAt);
+        if (rest > 0) later(() => { if (!cancelled) setMeaningTyped(text); }, rest);
+        else setMeaningTyped(text);
+      };
+      if (audioEnabled) {
+        // 与 mp3 文案保持一致：都带「这个成语的意思是，」引导语
+        playNarration(story.meaningAudio, `这个成语的意思是，${text}`, onEnd);
+        // 兜底：释义音频若毫无回调，读完足够时间后收尾，避免卡住
+        later(() => { if (!done) onEnd(); }, text.length * 260 + 10000);
+      } else {
+        later(onEnd, minHold);
+      }
+    };
+
     const playBody = () => {
       if (cancelled) return;
       setTitlePhase(false);
-      startTyping();
+      setMeaningPhase(false);
+      stopTyping();
+      typeTimer = typeText(shot.narration, setTyped, 105);
 
       // 最短展示时长：字幕逐字显示(105ms/字) + 约 2.5s 阅读缓冲。
       // 关键：即使移动端 TTS 被浏览器拒绝、瞬间触发完成回调，也绝不会在字幕念完前翻页。
@@ -97,18 +142,23 @@ export function Overlay({ story, shotIndex }: Props) {
       const onDone = () => {
         if (settled || cancelled) return;
         settled = true;
+        const go = () => {
+          if (cancelled) return;
+          if (isLastShot) playMeaning();
+          else advanceNow();
+        };
         const remaining = minHold - (performance.now() - startedAt);
-        if (remaining > 0) later(advanceNow, remaining);
-        else advanceNow();
+        if (remaining > 0) later(go, remaining);
+        else go();
       };
 
       if (audioEnabled) {
         playNarration(shot.narrationAudio, shot.narration, onDone);
-        // 兜底：万一音频/TTS 完全没有回调，按「慢速朗读」的上限估计强制翻页，避免卡死。
+        // 兜底：万一音频/TTS 完全没有回调，按「慢速朗读」的上限估计强制结束，避免卡死。
         // 必须足够宽（260ms/字 + 8s），否则长句会被 watchdog 提前掐断。
         later(() => { if (!settled) onDone(); }, shot.narration.length * 260 + 8000);
       } else {
-        later(advanceNow, minHold);
+        later(onDone, minHold);
       }
     };
 
@@ -136,10 +186,11 @@ export function Overlay({ story, shotIndex }: Props) {
     return () => {
       cancelled = true;
       stopTyping();
+      stopMeaningTyping();
       timers.forEach((t) => window.clearTimeout(t));
       stopNarration();
     };
-  }, [shot, shotEpoch, audioEnabled, shotIndex, story.title, story.titleAudio, isPlaying]);
+  }, [shot, shotEpoch, audioEnabled, shotIndex, story.title, story.titleAudio, story.meaning, story.meaningAudio, story.shots.length, isPlaying]);
 
   return (
     <div className={styles.root}>
@@ -181,11 +232,16 @@ export function Overlay({ story, shotIndex }: Props) {
             style={{ background: `linear-gradient(90deg, #ffd86a ${((shotIndex + 1) / story.shots.length) * 100}%, rgba(255,255,255,0.25) ${((shotIndex + 1) / story.shots.length) * 100}%)` }}
           />
         </div>
-        <div className={styles.narration}>
+        <div className={`${styles.narration} ${meaningPhase ? styles.narrationMeaning : ''}`}>
           {titlePhase ? (
             <span className={styles.titleCardWrap}>
               <span className={styles.titleCard}>{story.title}</span>
               <span className={styles.titleCardPinyin}>{story.pinyin}</span>
+            </span>
+          ) : meaningPhase ? (
+            <span className={styles.meaningWrap}>
+              <span className={styles.meaningLabel}>成语释义</span>
+              <span className={styles.meaningText}>{meaningTyped}<span className={styles.cursor}>▍</span></span>
             </span>
           ) : (
             <>{typed}<span className={styles.cursor}>▍</span></>

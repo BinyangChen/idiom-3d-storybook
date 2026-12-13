@@ -1,13 +1,28 @@
-import { Howl, Howler } from 'howler';
 import * as THREE from 'three';
 import { useStoryStore } from '../store/useStoryStore';
 
-// 音频总线：旁白（优先 Howler 播放已生成 mp3；缺失时自动回退浏览器中文 TTS）
+// 音频总线：旁白（优先播放已生成的 mp3；不可用时回退浏览器中文 TTS）
 // + 程序化合成音效（Web Audio，零资源依赖）
-const narrationCache = new Map<string, Howl>();
-let activeHowl: Howl | null = null;
+//
+// 移动端踩过的三个坑，全部在这里解决：
+// 1) 曾经用 Howler(html5) 为每段 mp3 各建一个 <audio>，120 个元素会撞上
+//    iOS Safari 的媒体元素数量上限 —— 表现就是「前几幕有声，后面几幕没声」。
+//    现在全局只有一个 HTMLAudioElement，切换分镜只换 src。
+// 2) 曾经用 1.2s 盲超时判断「mp3 没播起来」就回退 TTS，慢网时 mp3 随后才加载成功，
+//    于是 mp3 和 TTS 同时发声 —— 表现就是「有两个重复的声音」。
+//    现在只依据真实事件（playing / error / 4.5s 仍未开始）判断，且回退是互斥、幂等的。
+// 3) 每次播放分配 session，旧 session 的回调一律作废，避免停掉后又被旧回调翻页。
+
+let narrationEl: HTMLAudioElement | null = null;
+let playSession = 0;
+let ttsGate = 0;
+let ttsActive = false;
+let audioUnlocked = false;
 let audioCtx: AudioContext | null = null;
 let ttsVoice: SpeechSynthesisVoice | null = null;
+
+// 0 长度 WAV：用于在用户手势里解锁音频播放权限
+const SILENT_WAV = 'data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAgD4AAAB9AAACABAAZGF0YQAAAAA=';
 
 function ctx(): AudioContext {
   if (!audioCtx) audioCtx = new AudioContext();
@@ -15,19 +30,65 @@ function ctx(): AudioContext {
   return audioCtx;
 }
 
-export function setAudioEnabled(enabled: boolean) {
-  Howler.mute(!enabled);
-  if (!enabled && 'speechSynthesis' in window) window.speechSynthesis.cancel();
+// 单例播放器：整个应用只创建一个 audio 元素
+function narEl(): HTMLAudioElement {
+  if (!narrationEl) {
+    const el = document.createElement('audio');
+    el.preload = 'auto';
+    el.setAttribute('playsinline', '');
+    el.muted = false;
+    el.id = 'narration-audio';
+    el.style.display = 'none';
+    document.body.appendChild(el);
+    narrationEl = el;
+  }
+  return narrationEl;
 }
 
-// ---------- 浏览器中文语音合成（零密钥兜底） ----------
-let ttsToken = 0; // 每次朗读递增；旧朗读的回调据此失效，避免被打断后误触发翻页
+// 运行时可观测状态（自测脚本用；对业务无副作用）
+if (typeof window !== 'undefined') {
+  (window as unknown as Record<string, unknown>).__narrationState = () => ({
+    session: playSession,
+    ttsActive,
+    playing: !!narrationEl && !narrationEl.paused && !narrationEl.ended,
+    currentTime: narrationEl?.currentTime ?? 0,
+    src: narrationEl?.getAttribute('src') ?? '',
+    readyState: narrationEl?.readyState ?? 0,
+  });
+}
 
+function clearElHandlers(el: HTMLAudioElement) {
+  el.onplaying = null;
+  el.onended = null;
+  el.onerror = null;
+  el.onstalled = null;
+}
+
+// 当前是否有旁白在发声（mp3 或 TTS），供点击互动判断避免叠音
+export function isNarrationBusy(): boolean {
+  if (ttsActive) return true;
+  const el = narrationEl;
+  return !!el && !el.paused && !el.ended && el.currentTime > 0;
+}
+
+export function setAudioEnabled(enabled: boolean) {
+  if (enabled) return;
+  // 静音：立即停掉一切正在发声的内容
+  playSession++;
+  ttsGate++;
+  ttsActive = false;
+  if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+  if (narrationEl) {
+    clearElHandlers(narrationEl);
+    try { narrationEl.pause(); } catch { /* 忽略 */ }
+  }
+}
+
+// ---------- 浏览器中文语音合成（mp3 不可用时的兜底） ----------
 function pickChineseVoice(): SpeechSynthesisVoice | null {
   if (!('speechSynthesis' in window)) return null;
   const voices = window.speechSynthesis.getVoices();
   if (!voices.length) return null;
-  // 优先挑选更自然、支持情感的女声/男声（微软神经语音或系统优质语音）
   const prefer = ['XiaoxiaoNeural', 'XiaoyiNeural', 'YunxiNeural', 'YunjianNeural', 'Huihui', 'Yaoyao', 'Kangkang'];
   for (const name of prefer) {
     const v = voices.find((x) => x.name.toLowerCase().includes(name.toLowerCase()) && x.lang.toLowerCase().startsWith('zh'));
@@ -40,8 +101,7 @@ function pickChineseVoice(): SpeechSynthesisVoice | null {
   );
 }
 
-// 把长文本切成短句：避免 Chrome 长文本 TTS 约 15s 自动停止的坑，
-// 并在句间留自然停顿，听起来更有感情、不像机器人一口气念完。
+// 切短句：避开 Chrome 长文本 TTS 约 15s 自动停止的问题，句间留自然停顿
 function splitSentences(text: string): string[] {
   return text
     .split(/(?<=[。！？!?；;，,])/)
@@ -49,37 +109,41 @@ function splitSentences(text: string): string[] {
     .filter(Boolean);
 }
 
-// 逐句朗读，全部读完（或被新 token 取消）后回调 onEnd。
 function speakChinese(text: string, onEnd?: () => void) {
   if (!('speechSynthesis' in window)) { onEnd?.(); return; }
   const synth = window.speechSynthesis;
-  const myToken = ++ttsToken;
+  const gate = ++ttsGate;
   const sentences = splitSentences(text);
   if (!sentences.length) { onEnd?.(); return; }
 
+  ttsActive = true;
+
   const startSpeaking = () => {
-    if (myToken !== ttsToken) return; // 已被新的朗读取代
+    if (gate !== ttsGate) return;
     if (!ttsVoice) ttsVoice = pickChineseVoice();
 
     let i = 0;
     const speakNext = () => {
-      if (myToken !== ttsToken) return; // 取消
-      if (i >= sentences.length) { onEnd?.(); return; }
+      if (gate !== ttsGate) return; // 已被新的朗读取代
+      if (i >= sentences.length) {
+        ttsActive = false;
+        onEnd?.();
+        return;
+      }
       const sentence = sentences[i++];
       const u = new SpeechSynthesisUtterance(sentence);
       if (ttsVoice) u.voice = ttsVoice;
       u.lang = 'zh-CN';
       u.rate = 0.72;   // 明显放慢，适合小朋友跟读
-      u.pitch = 1.06;  // 温和，不过分尖细
+      u.pitch = 1.06;
       u.volume = 1;
       u.onend = () => {
-        if (myToken !== ttsToken) return;
-        // 句间停顿：逗号后短停，句号/问号/叹号后稍长，模拟讲故事的节奏
+        if (gate !== ttsGate) return;
         const pause = /[。！？!?]$/.test(sentence) ? 220 : 90;
         window.setTimeout(speakNext, pause);
       };
       u.onerror = () => {
-        if (myToken !== ttsToken) return;
+        if (gate !== ttsGate) return;
         window.setTimeout(speakNext, 120);
       };
       synth.speak(u);
@@ -98,7 +162,7 @@ function speakChinese(text: string, onEnd?: () => void) {
     synth.addEventListener('voiceschanged', onChange);
     window.setTimeout(() => {
       synth.removeEventListener('voiceschanged', onChange);
-      if (!synth.speaking && !synth.pending) startSpeaking();
+      if (gate === ttsGate && !synth.speaking && !synth.pending) startSpeaking();
     }, 350);
   } else {
     startSpeaking();
@@ -109,56 +173,91 @@ function speakChinese(text: string, onEnd?: () => void) {
 export function unlockAudio() {
   ctx();
   if ('speechSynthesis' in window) window.speechSynthesis.getVoices();
+  if (audioUnlocked) return;
+  audioUnlocked = true;
+  // 用独立的探测元素播一段静音：不污染旁白播放器的 src
+  try {
+    const probe = new Audio(SILENT_WAV);
+    const p = probe.play();
+    if (p && typeof p.then === 'function') {
+      p.then(() => probe.pause()).catch(() => { /* 忽略 */ });
+    }
+  } catch { /* 忽略 */ }
 }
 
-// 播放旁白：有 mp3 用 mp3，加载失败/不存在则自动用中文 TTS 朗读文字。
-// onEnd 在「整段朗读真正结束」时回调，用于驱动分镜翻页，杜绝句子没读完就切走。
+// 播放一段旁白。onEnd 在「整段真正结束」时回调，用于驱动翻页。
 export function playNarration(url?: string, text?: string, onEnd?: () => void) {
-  stopNarration();
-  if (!useStoryStore.getState().audioEnabled) { onEnd?.(); return; }
+  const session = ++playSession;
+  const el = narEl();
 
-  let ended = false;
-  const finish = () => { if (!ended) { ended = true; onEnd?.(); } };
-  let usedFallback = false;
-  const fallback = () => {
-    if (usedFallback) return;
-    usedFallback = true;
-    if (text) speakChinese(text, finish);
-    else finish();
+  // 先彻底停掉上一段（mp3 + TTS），保证任何时候只有一个音源
+  ttsGate++;
+  ttsActive = false;
+  if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+  clearElHandlers(el);
+  try { el.pause(); } catch { /* 忽略 */ }
+
+  let settled = false;
+  const finish = () => {
+    if (settled) return;
+    settled = true;
+    if (session === playSession) onEnd?.();
   };
 
-  if (url) {
-    let howl = narrationCache.get(url);
-    if (!howl) {
-      howl = new Howl({
-        src: [url],
-        html5: true,
-        volume: 1,
-        onloaderror: fallback,
-        onplayerror: fallback,
-        onend: finish, // mp3 正常播完同样触发翻页
-      });
-      narrationCache.set(url, howl);
-    }
-    const h = howl;
-    activeHowl = h;
-    h.once('play', () => { usedFallback = true; });
-    h.play();
-    window.setTimeout(() => {
-      if (!usedFallback && !h.playing()) fallback();
-    }, 1200);
-  } else {
-    fallback();
+  if (!useStoryStore.getState().audioEnabled) { finish(); return; }
+
+  // TTS 兜底：幂等，且只在本 session 仍有效时生效
+  let fallbackStarted = false;
+  const startTts = () => {
+    if (fallbackStarted || settled || session !== playSession) return;
+    fallbackStarted = true;
+    clearElHandlers(el);
+    try { el.pause(); } catch { /* 忽略 */ }
+    if (!text) { finish(); return; }
+    speakChinese(text, () => { if (session === playSession) finish(); });
+  };
+
+  if (!url) { startTts(); return; }
+
+  let started = false;
+  el.onplaying = () => {
+    if (session === playSession) started = true;
+  };
+  el.onended = () => {
+    if (session !== playSession) return;
+    started = true;
+    finish();
+  };
+  // 只有「还没播起来」的加载/解码错误才回退，避免播到一半切到 TTS 造成叠音
+  el.onerror = () => {
+    if (session === playSession && !started) startTts();
+  };
+
+  el.src = url;
+  try { el.currentTime = 0; } catch { /* 忽略 */ }
+  const p = el.play();
+  if (p && typeof p.then === 'function') {
+    p.catch(() => { if (session === playSession && !started) startTts(); });
   }
+
+  // 慢网保护：4.5s 仍未开始播放且没有错误事件，才判定 mp3 不可用。
+  // 时间给足，避免 mp3 刚要响就被 TTS 顶掉（叠音的经典成因）。
+  window.setTimeout(() => {
+    if (session !== playSession || settled || started) return;
+    if (el.readyState < 2 || el.paused) startTts();
+  }, 4500);
 }
 
 export function stopNarration() {
-  ttsToken++; // 让所有进行中的 TTS 回调失效
-  if (activeHowl) {
-    activeHowl.stop();
-    activeHowl = null;
-  }
+  playSession++;
+  ttsGate++;
+  ttsActive = false;
   if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+  const el = narrationEl;
+  if (el) {
+    clearElHandlers(el);
+    try { el.pause(); } catch { /* 忽略 */ }
+  }
 }
 
 // 五声音阶点击音 + 若干拟音，全部程序生成
@@ -230,7 +329,8 @@ export function popBubble(objectId: string, text: string, obj: THREE.Object3D) {
   const x = (projected.x * 0.5 + 0.5) * size.width;
   const y = (-projected.y * 0.5 + 0.5) * size.height;
   useStoryStore.getState().setBubble({ objectId, text, screen: { x, y }, bornAt: performance.now() });
-  if (text) speakChinese(text); // 点哪里就读哪里
+  // 旁白正在朗读时不叠加语音，否则会出现两个声音同时响
+  if (text && !isNarrationBusy()) speakChinese(text);
   window.setTimeout(() => {
     const cur = useStoryStore.getState().bubble;
     if (cur?.objectId === objectId && cur.text === text) useStoryStore.getState().setBubble(null);

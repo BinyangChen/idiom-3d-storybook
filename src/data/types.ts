@@ -16,6 +16,8 @@ export interface IdiomStory {
   grade: string;
   /** 标题配音：第一幕先念成语名，再念正文 */
   titleAudio?: string;
+  /** 释义配音：最后一幕正文念完后朗读成语释义 */
+  meaningAudio?: string;
   theme: Theme;
   shots: Shot[];
 }

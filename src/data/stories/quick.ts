@@ -105,7 +105,7 @@ export function makeStory(cfg: QuickConfig): IdiomStory {
     shots: cfg.scenes.map((s, i) => ({
       id: `s${i + 1}`,
       narration: s.narration,
-      narrationAudio: `/audio/${cfg.id}-s${i + 1}.mp3`,
+      // 配音路径统一由 registry.ts 用 BASE_URL 注入，切勿在此写死绝对路径
       camera: camFor(i, s.look),
       objects: [...envObjects(cfg.env), ...s.objects],
       timeline: s.timeline ?? [],

@@ -156,6 +156,31 @@
   letter-spacing: 2px;
 }
 
+/* 最后一幕结尾：展示成语释义 */
+.narrationMeaning { min-height: 5.4em; }
+.meaningWrap {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 7px;
+  animation: titleIn 0.4s ease;
+}
+.meaningLabel {
+  font-size: 12px;
+  letter-spacing: 3px;
+  color: #ffd86a;
+  background: rgba(255, 216, 106, 0.14);
+  border: 1px solid rgba(255, 216, 106, 0.38);
+  border-radius: 999px;
+  padding: 2px 14px;
+}
+.meaningText {
+  display: block;
+  max-width: 760px;
+  font-size: clamp(14px, 1.75vw, 18px);
+  line-height: 1.7;
+}
+
 .controls { display: flex; justify-content: center; gap: 10px; flex-wrap: wrap; }
 .ctrl {
   background: rgba(255, 255, 255, 0.12);
@@ -188,4 +213,7 @@
   .storyTag { padding: 8px 12px; max-width: 52vw; }
   .infoBtn, .homeBtn { padding: 8px 9px; font-size: 12px; }
   .infoCard { top: 70px; right: 12px; }
+  .meaningWrap { gap: 5px; }
+  .meaningText { font-size: 13px; line-height: 1.6; }
+  .narrationMeaning { min-height: 6em; }
 }

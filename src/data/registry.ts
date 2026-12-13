@@ -28,10 +28,14 @@ const allStories: IdiomStory[] = [
 // 未生成时 Howler 静默失败，应用自动回退浏览器 TTS 与文字字幕。
 const audioBase = `${import.meta.env.BASE_URL}audio/`;
 allStories.forEach((story) => {
-  // 标题单独一段配音：第一幕先念成语名，再念正文（正文 mp3 不含标题，不能只靠 TTS 前置）
-  if (!story.titleAudio) story.titleAudio = `${audioBase}${story.id}-title.mp3`;
+  // 这里必须「无条件覆盖」，不能用 if (!xxx) ——
+  // 个别故事工厂里曾把路径写死成 /audio/xxx.mp3（无 base 前缀），
+  // 在 GitHub Pages 的 /idiom-3d-storybook/ 子路径下会直接 404，
+  // 表现为该故事的音频全部失效（移动端尤其明显）。
+  story.titleAudio = `${audioBase}${story.id}-title.mp3`;
+  story.meaningAudio = `${audioBase}${story.id}-meaning.mp3`;
   story.shots.forEach((s) => {
-    if (!s.narrationAudio) s.narrationAudio = `${audioBase}${story.id}-${s.id}.mp3`;
+    s.narrationAudio = `${audioBase}${story.id}-${s.id}.mp3`;
   });
 });
 

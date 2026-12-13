@@ -8,7 +8,7 @@
 - Three.js + @react-three/fiber + @react-three/drei
 - GSAP（相机与动画时间轴）
 - Zustand（全局状态）
-- Howler.js + Web Speech API（旁白与音效）
+- 原生 `HTMLAudioElement` 单例 + Web Audio 程序化音效 + Web Speech API（兜底）
 - Tailwind CSS + CSS Modules
 
 所有 3D 物体均由内置几何体（Box / Cylinder / Sphere / Cone / Capsule / Torus + group）程序化拼装，**不依赖任何外部模型文件**。
@@ -84,8 +84,27 @@ GITHUB_PAGES=true npm run build      # 用子路径 base 构建
 
 - 正文旁白：`<storyId>-s1..s4.mp3`（`python scripts/gen_narration_edge.py` 生成，共 120 段）
 - 标题配音：`<storyId>-title.mp3`（`python scripts/gen_title_edge.py` 生成，共 30 段）
+- 释义配音：`<storyId>-meaning.mp3`（`python scripts/gen_meaning_edge.py` 生成，共 30 段）
 
-**播放顺序**：第一幕先念成语标题（画面同步显示成语名与拼音），标题念完停顿约 0.35 秒，再开始念正文并逐字显示字幕。标题是独立音频而不是拼接进正文，所以回看第一幕、点「重播」都会重新报一次题目。
+**播放顺序**：第一幕先念成语标题（画面同步显示成语名与拼音），标题念完停顿约 0.35 秒，再开始念正文并逐字显示字幕。标题是独立音频而不是拼接进正文，所以回看第一幕、点「重播」都会重新报一次题目。**最后一幕正文念完后进入释义阶段**：画面切到释义卡，逐字打出成语释义，同时朗读「这个成语的意思是，……」。
+
+### 播放层设计（为什么不会再叠音 / 静音）
+
+移动端最容易踩的两个坑，本项目针对性处理：
+
+1. **媒体元素数量上限**：iOS Safari 对同时存在的 `<audio>`/`<video>` 元素有上限（约 16 个）。早期用 Howler `html5: true` 为每段 mp3 各建一个元素，120 段就会把上限打满，表现为「读到后面几幕就没声」。现在全局**只创建一个 `<audio>` 元素复用**，换幕只改 `src`。
+2. **mp3 与 TTS 叠音**：早期用固定 1.2s 超时判断「mp3 没播起来」就回退语音合成，慢网下 mp3 稍后才加载成功 → 两个声音同时响。现在只按真实事件判定（`playing` / `ended` / `error`），且回退是**幂等 + session 校验**的：新的播放请求会立刻让旧回调全部失效。
+3. **路径必须走 `BASE_URL`**：GitHub Pages 部署在 `/idiom-3d-storybook/` 子路径下，`src/data/registry.ts` 统一用 `import.meta.env.BASE_URL` 注入音频路径，故事配置里**不要写死** `/audio/xxx.mp3`。
+
+### 全量自测
+
+```bash
+npm run build
+# 用任意静态服务托管 dist/（下面以 8898 端口为例）
+BASE_URL=http://127.0.0.1:8898/ node scripts/test-all-stories.cjs
+```
+
+脚本会真的用 Chrome 逐一点开 **30 则成语**、逐幕采样播放器状态，检查：每段 mp3 是否 200/206、旁白是否真在走、是否出现 mp3 与 TTS 叠音、字幕是否逐字出现、最后一幕是否进入释义阶段并朗读。结果写入 `qa/audio-test-report.json`，有失败会以非 0 退出。
 
 如需更自然的 Fish Audio 情感语音：
 
